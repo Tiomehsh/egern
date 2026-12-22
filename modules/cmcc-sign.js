@@ -838,7 +838,9 @@ async function cmccMarkApi(ctx, st, session, path, body) {
   return json;
 }
 
-async function cmccTask(ctx) {
+async function cmccTask(ctx, opts) {
+  var doSign = !opts || opts.doSign !== false;
+  var doAward = !opts || opts.doAward !== false;
   var st = cmccLoad(ctx);
   cmccEnsureBase(st);
   if (!st.jwt && !st.appToken && !st.tpl) {
@@ -864,41 +866,46 @@ async function cmccTask(ctx) {
   var signed = !!item && (String(item.status) === "1" || String(item.status) === "2");
   var acc = data.userinfo && data.userinfo.accumulateTimes != null ? data.userinfo.accumulateTimes : "?";
   var lines = [];
-  if (signed) {
-    lines.push("今日已签到（累计 " + acc + " 天）");
-  } else {
-    var mark = await cmccMarkApi(ctx, st, session, "mark31/domark", { date: today });
-    var mcode = mark && mark.code;
-    var mmsg = (mark && mark.msg) || "";
-    var mstatus = (mark && mark.status) || "";
-    if (!(mcode === "SUCCESS" || mstatus === "HAVE_MARKED" || /已签/.test(mmsg))) {
-      throw new Error("签到失败：" + (mcode || "") + " " + (mstatus || "") + " " + mmsg);
-    }
-    var again = await cmccMarkApi(ctx, st, session, "mark31/markstatus", {});
-    if (again && again.code === "SUCCESS") {
-      data = again.data || data;
-      acc = data.userinfo && data.userinfo.accumulateTimes != null ? data.userinfo.accumulateTimes : acc;
-    } else if (mark && mark.data && Array.isArray(mark.data.taskAwardChance)) {
-      data.taskAwardChance = mark.data.taskAwardChance;
-    }
-    if (mstatus === "HAVE_MARKED") {
+  if (doSign) {
+    if (signed) {
       lines.push("今日已签到（累计 " + acc + " 天）");
     } else {
-      var prize = mark.data && mark.data.markPrize && mark.data.markPrize.name ? mark.data.markPrize.name : "";
-      lines.push("签到成功（累计 " + acc + " 天）" + (prize ? "，获得：" + prize : ""));
+      var mark = await cmccMarkApi(ctx, st, session, "mark31/domark", { date: today });
+      var mcode = mark && mark.code;
+      var mmsg = (mark && mark.msg) || "";
+      var mstatus = (mark && mark.status) || "";
+      if (!(mcode === "SUCCESS" || mstatus === "HAVE_MARKED" || /已签/.test(mmsg))) {
+        throw new Error("签到失败：" + (mcode || "") + " " + (mstatus || "") + " " + mmsg);
+      }
+      var again = await cmccMarkApi(ctx, st, session, "mark31/markstatus", {});
+      if (again && again.code === "SUCCESS") {
+        data = again.data || data;
+        acc = data.userinfo && data.userinfo.accumulateTimes != null ? data.userinfo.accumulateTimes : acc;
+      } else if (mark && mark.data && Array.isArray(mark.data.taskAwardChance)) {
+        data.taskAwardChance = mark.data.taskAwardChance;
+      }
+      if (mstatus === "HAVE_MARKED") {
+        lines.push("今日已签到（累计 " + acc + " 天）");
+      } else {
+        var prize = mark.data && mark.data.markPrize && mark.data.markPrize.name ? mark.data.markPrize.name : "";
+        lines.push("签到成功（累计 " + acc + " 天）" + (prize ? "，获得：" + prize : ""));
+      }
     }
   }
-  var chances = Array.isArray(data.taskAwardChance) ? data.taskAwardChance : [];
-  if (!chances.length) lines.push("可领奖励：无");
-  for (var j = 0; j < chances.length; j++) {
-    var t = chances[j] || {};
-    if (!t.id) continue;
-    var r = await cmccMarkApi(ctx, st, session, "mark31/taskAward/" + encodeURIComponent(String(t.id)), {});
-    var pn = r && r.data && r.data.prizeName ? r.data.prizeName : "";
-    if (r && r.code === "SUCCESS" && pn) lines.push("领奖：" + pn);
-    else lines.push("领奖 " + t.id + "：" + ((r && (r.msg || r.status || r.code)) || "失败"));
-    await cmccSleep(1200);
+  if (doAward) {
+    var chances = Array.isArray(data.taskAwardChance) ? data.taskAwardChance : [];
+    if (!chances.length) lines.push("可领奖励：无");
+    for (var j = 0; j < chances.length; j++) {
+      var t = chances[j] || {};
+      if (!t.id) continue;
+      var r = await cmccMarkApi(ctx, st, session, "mark31/taskAward/" + encodeURIComponent(String(t.id)), {});
+      var pn = r && r.data && r.data.prizeName ? r.data.prizeName : "";
+      if (r && r.code === "SUCCESS" && pn) lines.push("领奖：" + pn);
+      else lines.push("领奖 " + t.id + "：" + ((r && (r.msg || r.status || r.code)) || "失败"));
+      await cmccSleep(1200);
+    }
   }
+  if (!lines.length) return;
   st.lastRun = new Date().toISOString();
   st.lastDate = today;
   st.lastResult = lines.join("；");
@@ -924,9 +931,13 @@ async function cmccRewrite(ctx) {
 }
 
 export default async function (ctx) {
+  var env = (ctx && ctx.env) || {};
   if (!ctx.request && !ctx.response) {
+    var doSign = String(env.CMCC_SIGN) !== "false";
+    var doAward = String(env.CMCC_AWARD) !== "false";
+    if (!doSign && !doAward) return {};
     try {
-      await cmccTask(ctx);
+      await cmccTask(ctx, { doSign: doSign, doAward: doAward });
     } catch (err) {
       var msg = cmccError(err);
       cmccLog("任务失败：" + msg);
@@ -936,12 +947,14 @@ export default async function (ctx) {
         cmccNotify(ctx, "签到失败", msg.slice(0, 160));
       }
     }
-    return;
+    return {};
   }
 
+  if (String(env.CMCC_CAPTURE) === "false") return {};
   try {
     await cmccRewrite(ctx);
   } catch (e) {
     cmccLog("CK 捕获失败：" + cmccError(e));
   }
+  return {};
 }

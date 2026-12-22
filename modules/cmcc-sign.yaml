@@ -1,72 +1,100 @@
-name: "中国移动签到"
-description: "中国移动 App 自动获取 CK 并每日定时签到领奖（由 Quantumult X 转换）"
-author: "TG@ZenMoFiShi / Tiomehsh"
-icon: "checkmark.seal.fill"
-
+name: 中国移动签到
+icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/10086.png
+description: 自动获取 CK，每天定时自动完成中国移动签到及任务领奖。导入后冷启动中国移动 App 一次并进入「我的 → 签到有礼」页面自动抓取登录凭证与自动登录模板，之后无需再管；CK 失效会通知重新打开一次。原脚本 ZenmoFeiShi/Qx cmcc_sign.js v1.0.0，适配 Egern。
+author: ZenMoFiShi（Egern 适配 Tiomehsh）
 compat_arguments:
-  CRON: "5 8 * * *"
-
-compat_arguments_desc: |
-  CRON: 每日定时签到时间，默认每天 08:05
-
+  获取CK: 'true'
+  自动签到: 'true'
+  自动领奖: 'true'
+  签到小时: '8'
+  签到分钟: '5'
+compat_arguments_schema:
+  获取CK:
+    name: 获取CK
+    description: 开启后打开中国移动 App 时自动抓取并保存登录凭证与自动登录模板；抓到后可关闭
+    default_value: 'true'
+    options:
+      - 'true'
+      - 'false'
+  自动签到:
+    name: 自动签到
+    description: 开启后每天按下方签到时间自动执行签到；关闭则仅检查并领取可领奖励
+    default_value: 'true'
+    options:
+      - 'true'
+      - 'false'
+  自动领奖:
+    name: 自动领奖
+    description: 开启后签到完成后自动领取活动任务奖励
+    default_value: 'true'
+    options:
+      - 'true'
+      - 'false'
+  签到小时:
+    name: 签到小时
+    description: 每天几点签到，填 0-23 的数字，默认 8
+    default_value: '8'
+  签到分钟:
+    name: 签到分钟
+    description: 每天几分签到，填 0-59 的数字，默认 5（即 08:05）
+    default_value: '5'
+scriptings:
+  - http_request:
+      name: 中国移动抓取活动CK
+      match: '^https:\/\/wx\.10086\.cn\/qwhdhub\/api\/mark\/'
+      script_url: https://raw.githubusercontent.com/Tiomehsh/egern/main/modules/cmcc-sign.js
+      timeout: 15
+      env:
+        CMCC_CAPTURE: '{{{获取CK}}}'
+  - http_response:
+      name: 中国移动捕获活动会话
+      match: '^https:\/\/wx\.10086\.cn\/qwhdhub\/qwhdmark\/'
+      script_url: https://raw.githubusercontent.com/Tiomehsh/egern/main/modules/cmcc-sign.js
+      timeout: 15
+      env:
+        CMCC_CAPTURE: '{{{获取CK}}}'
+  - http_request:
+      name: 中国移动捕获AppToken请求
+      match: '^https:\/\/wx\.10086\.cn\/qwhdsso\/appTokenLogin'
+      script_url: https://raw.githubusercontent.com/Tiomehsh/egern/main/modules/cmcc-sign.js
+      body_required: true
+      timeout: 15
+      env:
+        CMCC_CAPTURE: '{{{获取CK}}}'
+  - http_response:
+      name: 中国移动捕获AppToken响应
+      match: '^https:\/\/wx\.10086\.cn\/qwhdsso\/appTokenLogin'
+      script_url: https://raw.githubusercontent.com/Tiomehsh/egern/main/modules/cmcc-sign.js
+      body_required: true
+      timeout: 15
+      env:
+        CMCC_CAPTURE: '{{{获取CK}}}'
+  - http_request:
+      name: 中国移动捕获自动登录模板
+      match: '^https:\/\/client\.app\.coc\.10086\.cn\/biz-orange\/LN\/.+autoLogin'
+      script_url: https://raw.githubusercontent.com/Tiomehsh/egern/main/modules/cmcc-sign.js
+      body_required: true
+      timeout: 15
+      env:
+        CMCC_CAPTURE: '{{{获取CK}}}'
+  - http_response:
+      name: 中国移动捕获自动登录响应
+      match: '^https:\/\/client\.app\.coc\.10086\.cn\/biz-orange\/LN\/.+autoLogin'
+      script_url: https://raw.githubusercontent.com/Tiomehsh/egern/main/modules/cmcc-sign.js
+      body_required: true
+      timeout: 15
+      env:
+        CMCC_CAPTURE: '{{{获取CK}}}'
+  - schedule:
+      name: 中国移动签到
+      cron: '{{{签到分钟}}} {{{签到小时}}} * * *'
+      script_url: https://raw.githubusercontent.com/Tiomehsh/egern/main/modules/cmcc-sign.js
+      timeout: 60
+      env:
+        CMCC_SIGN: '{{{自动签到}}}'
+        CMCC_AWARD: '{{{自动领奖}}}'
 mitm:
   hostnames:
     includes:
       - wx.10086.cn
       - client.app.coc.10086.cn
-
-scriptings:
-  - http_request:
-      name: "中国移动签到-获取活动CK"
-      match: '^https://wx\.10086\.cn/qwhdhub/api/mark/'
-      script_url: "https://raw.githubusercontent.com/Tiomehsh/egern/main/modules/cmcc-sign.js"
-      update_interval: 3600
-      body_required: false
-      timeout: 15
-
-  - http_response:
-      name: "中国移动签到-捕获活动会话"
-      match: '^https://wx\.10086\.cn/qwhdhub/qwhdmark/'
-      script_url: "https://raw.githubusercontent.com/Tiomehsh/egern/main/modules/cmcc-sign.js"
-      update_interval: 3600
-      body_required: false
-      timeout: 15
-
-  - http_request:
-      name: "中国移动签到-捕获AppToken请求"
-      match: '^https://wx\.10086\.cn/qwhdsso/appTokenLogin'
-      script_url: "https://raw.githubusercontent.com/Tiomehsh/egern/main/modules/cmcc-sign.js"
-      update_interval: 3600
-      body_required: true
-      timeout: 15
-
-  - http_response:
-      name: "中国移动签到-捕获AppToken响应"
-      match: '^https://wx\.10086\.cn/qwhdsso/appTokenLogin'
-      script_url: "https://raw.githubusercontent.com/Tiomehsh/egern/main/modules/cmcc-sign.js"
-      update_interval: 3600
-      body_required: true
-      timeout: 15
-
-  - http_request:
-      name: "中国移动签到-捕获自动登录模板"
-      match: '^https://client\.app\.coc\.10086\.cn/biz-orange/LN/.+autoLogin'
-      script_url: "https://raw.githubusercontent.com/Tiomehsh/egern/main/modules/cmcc-sign.js"
-      update_interval: 3600
-      body_required: true
-      timeout: 15
-
-  - http_response:
-      name: "中国移动签到-捕获自动登录响应"
-      match: '^https://client\.app\.coc\.10086\.cn/biz-orange/LN/.+autoLogin'
-      script_url: "https://raw.githubusercontent.com/Tiomehsh/egern/main/modules/cmcc-sign.js"
-      update_interval: 3600
-      body_required: true
-      timeout: 15
-
-  - schedule:
-      name: "中国移动签到"
-      cron: "{{{CRON}}}"
-      script_url: "https://raw.githubusercontent.com/Tiomehsh/egern/main/modules/cmcc-sign.js"
-      update_interval: 3600
-      timeout: 60
