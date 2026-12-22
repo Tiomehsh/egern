@@ -148,3 +148,25 @@ https://raw.githubusercontent.com/Tiomehsh/egern/main/widget/sub2api-usage.yaml
 - `SUBSCRIPTION_INDEX` = 订阅序号，可选，默认 `1`
 
 ---
+
+## 中国移动签到
+
+中国移动 App 自动抓包获取 CK 并每日定时签到领奖（由 [ZenmoFeiShi/Qx](https://github.com/ZenmoFeiShi/Qx) 的 Quantumult X 脚本转换并适配 Egern 原生 API）。
+
+### 功能
+
+- 🔑 自动捕获活动会话、App Token 与自动登录模板，CK 过期时自动刷新
+- ✅ 每日定时执行签到并自动领取任务奖励（默认 `5 8 * * *`，可通过模块参数 `CRON` 覆盖）
+- 🔔 抓包成功、签到结果及 CK 失效均推送系统通知
+
+### 安装
+
+在 Egern 中导入以下模块链接：
+
+```
+https://raw.githubusercontent.com/Tiomehsh/egern/main/modules/cmcc-sign.yaml
+```
+
+开启 Egern MITM 并信任证书后，冷启动一次「中国移动」App，进入 **我的 → 签到有礼** 页面，收到「CK 已获取」通知后即可手动运行一次任务「中国移动签到」验证，之后将按计划每日自动签到。
+
+---

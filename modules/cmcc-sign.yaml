@@ -1,0 +1,72 @@
+name: "中国移动签到"
+description: "中国移动 App 自动获取 CK 并每日定时签到领奖（由 Quantumult X 转换）"
+author: "TG@ZenMoFiShi / Tiomehsh"
+icon: "checkmark.seal.fill"
+
+compat_arguments:
+  CRON: "5 8 * * *"
+
+compat_arguments_desc: |
+  CRON: 每日定时签到时间，默认每天 08:05
+
+mitm:
+  hostnames:
+    includes:
+      - wx.10086.cn
+      - client.app.coc.10086.cn
+
+scriptings:
+  - http_request:
+      name: "中国移动签到-获取活动CK"
+      match: '^https://wx\.10086\.cn/qwhdhub/api/mark/'
+      script_url: "https://raw.githubusercontent.com/Tiomehsh/egern/main/modules/cmcc-sign.js"
+      update_interval: 3600
+      body_required: false
+      timeout: 15
+
+  - http_response:
+      name: "中国移动签到-捕获活动会话"
+      match: '^https://wx\.10086\.cn/qwhdhub/qwhdmark/'
+      script_url: "https://raw.githubusercontent.com/Tiomehsh/egern/main/modules/cmcc-sign.js"
+      update_interval: 3600
+      body_required: false
+      timeout: 15
+
+  - http_request:
+      name: "中国移动签到-捕获AppToken请求"
+      match: '^https://wx\.10086\.cn/qwhdsso/appTokenLogin'
+      script_url: "https://raw.githubusercontent.com/Tiomehsh/egern/main/modules/cmcc-sign.js"
+      update_interval: 3600
+      body_required: true
+      timeout: 15
+
+  - http_response:
+      name: "中国移动签到-捕获AppToken响应"
+      match: '^https://wx\.10086\.cn/qwhdsso/appTokenLogin'
+      script_url: "https://raw.githubusercontent.com/Tiomehsh/egern/main/modules/cmcc-sign.js"
+      update_interval: 3600
+      body_required: true
+      timeout: 15
+
+  - http_request:
+      name: "中国移动签到-捕获自动登录模板"
+      match: '^https://client\.app\.coc\.10086\.cn/biz-orange/LN/.+autoLogin'
+      script_url: "https://raw.githubusercontent.com/Tiomehsh/egern/main/modules/cmcc-sign.js"
+      update_interval: 3600
+      body_required: true
+      timeout: 15
+
+  - http_response:
+      name: "中国移动签到-捕获自动登录响应"
+      match: '^https://client\.app\.coc\.10086\.cn/biz-orange/LN/.+autoLogin'
+      script_url: "https://raw.githubusercontent.com/Tiomehsh/egern/main/modules/cmcc-sign.js"
+      update_interval: 3600
+      body_required: true
+      timeout: 15
+
+  - schedule:
+      name: "中国移动签到"
+      cron: "{{{CRON}}}"
+      script_url: "https://raw.githubusercontent.com/Tiomehsh/egern/main/modules/cmcc-sign.js"
+      update_interval: 3600
+      timeout: 60
